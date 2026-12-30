@@ -817,7 +817,7 @@
             if (transactions.length === 0) {
                 noteEl.textContent = 'Belum ada transaksi tercatat.';
             } else if (runningSaldo === 0) {
-                noteEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> <strong>Status: LUNAS / SELESAI.</strong> Seluruh dana sebesar <strong>${formatRp(totalSetor)}</strong> telah dipertanggungjawabkan dengan saldo akhir <strong>Rp 0</strong>.`;
+                noteEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> <strong>Status: LUNAS / SELESAI.</strong> Seluruh dana sebesar <strong>${formatRp(totalSetor)}</strong> telah dikembalikan dengan saldo akhir <strong>Rp 0</strong>.`;
             } else if (runningSaldo > 0) {
                 noteEl.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-600 mr-1"></i> <strong>Catatan Transparansi:</strong> Seluruh transaksi disertai bukti struk/nota terlampir. Sisa dana sebesar <strong>${formatRp(runningSaldo)}</strong> masih ada di pelaksana dan siap dikembalikan.`;
             } else {
