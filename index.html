@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Pembelian & Transparansi Keuangan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Pengaturan Khusus Cetak / PDF agar rapi dalam 1 halaman */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                font-size: 10px !important;
+                line-height: 1.3 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-hide-summary {
+                display: none !important;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: none !important;
+                border-color: transparent !important;
+            }
+            .print-layout-full {
+                display: block !important;
+            }
+            .print-evidence-grid {
+                display: grid !important;
+                grid-template-columns: repeat(3, 1fr) !important;
+                gap: 8px !important;
+            }
+            .print-evidence-item {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                border: 1px solid #94a3b8 !important;
+                border-radius: 6px !important;
+                background: #ffffff !important;
+                padding: 5px !important;
+            }
+            .print-evidence-caption {
+                border-bottom: 1px solid #cbd5e1 !important;
+                padding-bottom: 3px !important;
+                margin-bottom: 4px !important;
+            }
+            .print-img {
+                height: 120px !important;
+                width: 100% !important;
+                object-fit: contain !important;
+                border: none !important;
+            }
+            table th, table td {
+                padding: 4px 6px !important;
+                font-size: 9.5px !important;
+                border: 1px solid #334155 !important;
+            }
+            table {
+                border-collapse: collapse !important;
+            }
+            table thead tr {
+                background: #f1f5f9 !important;
+                color: #0f172a !important;
+            }
+            .print-compact-p {
+                padding: 10px !important;
+            }
+            .print-compact-mt {
+                margin-top: 8px !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-msg">Berhasil</span>
+    </div>
+
+    <!-- Header Utama -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i class="fa-solid fa-receipt text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold text-slate-900 leading-tight">Laporan Pembelian Transparan</h1>
+                    <p class="text-xs text-slate-500">Rekap Setor ATM, Belanja, Kembalian, Biaya Admin & Bukti</p>
+                </div>
+            </div>
+            <!-- Tombol Aksi Header: Backup, Restore, Salin Rekap, Cetak, Reset -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="backupData()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i> Backup
+                </button>
+                <button onclick="document.getElementById('restore-input').click()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-upload"></i> Restore
+                </button>
+                <input type="file" id="restore-input" accept=".json" class="hidden" onchange="restoreData(event)">
+                <button onclick="copySummaryWA()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition flex items-center gap-1.5">
+                    <i class="fa-brands fa-whatsapp text-sm"></i> Salin Rekap
+                </button>
+                <button onclick="window.print()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-print"></i> Cetak / PDF
+                </button>
+                <button onclick="openConfirmModal('Reset semua data transaksi dan lampiran saat ini? Data di Arsip tetap aman.', resetAllData)" class="px-3 py-2 text-xs font-semibold rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i> Reset
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+
+        <!-- Header Khusus Cetak (PDF) -->
+        <div class="print-only mb-3 border-b-2 border-slate-800 pb-2">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h1 class="text-base font-extrabold text-slate-900 uppercase tracking-wide">Laporan Pembelian & Transparansi Keuangan</h1>
+                    <p id="print-title-display" class="text-xs font-semibold text-slate-700 mt-0.5">Keperluan: -</p>
+                </div>
+                <div class="text-right text-[10px] text-slate-600">
+                    <p>Dicetak: <span id="print-date-display"></span></p>
+                    <p>Pemberi Dana: <strong id="print-giver-display">-</strong></p>
+                    <p>Pelaksana: <strong id="print-executor-display">-</strong></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Identitas Laporan & Arsip Multi-Laporan -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-5 no-print">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Keperluan / Judul Laporan</label>
+                        <input type="text" id="meta-title" oninput="updatePrintMeta()" placeholder="Contoh: Belanja ATK Kantor" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pemberi Dana</label>
+                        <input type="text" id="meta-giver" oninput="updatePrintMeta()" placeholder="Contoh: Bendahara / Pak Budi" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pelaksana (Anda)</label>
+                        <input type="text" id="meta-executor" oninput="updatePrintMeta()" placeholder="Contoh: Nama Anda" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="saveToArchive()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-teal-600 text-white hover:bg-teal-700 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-box-archive"></i> Simpan ke Arsip
+                    </button>
+                    <button onclick="openArchiveModal()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock-rotate-left"></i> Riwayat Arsip
+                        <span id="archive-count-badge" class="bg-slate-800 text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4 Kartu Ringkasan Keuangan -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 print-compact-mt print-hide-summary">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 print-shadow-none print-compact-p">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Setor ATM</span>
+                    <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center no-print"><i class="fa-solid fa-money-bill-transfer text-xs"></i></span>
+                </div>
+                <p id="sum-setor" class="text-lg sm:text-xl font-extrabold text-emerald-600 whitespace-nowrap">Rp 0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5 no-print">Modal awal masuk</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 print-shadow-none print-compact-p">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Belanja Bersih</span>
+                    <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center no-print"><i class="fa-solid fa-bag-shopping text-xs"></i></span>
+                </div>
+                <p id="sum-belanja" class="text-lg sm:text-xl font-extrabold text-slate-900 whitespace-nowrap">Rp 0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5 no-print">Setelah dikurangi kembalian</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 print-shadow-none print-compact-p">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Biaya Admin TF</span>
+                    <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center no-print"><i class="fa-solid fa-building-columns text-xs"></i></span>
+                </div>
+                <p id="sum-admin" class="text-lg sm:text-xl font-extrabold text-amber-600 whitespace-nowrap">Rp 0</p>
+                <p class="text-[11px] text-slate-400 mt-0.5 no-print">Total biaya transfer</p>
+            </div>
+            <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm p-4 text-white print:bg-slate-100 print:text-slate-900 print:border-slate-400 print-compact-p">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-bold text-slate-400 print:text-slate-600 uppercase tracking-wider">Sisa Uang / Saldo</span>
+                    <span class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center no-print"><i class="fa-solid fa-wallet text-xs"></i></span>
+                </div>
+                <p id="sum-saldo" class="text-lg sm:text-xl font-extrabold whitespace-nowrap">Rp 0</p>
+                <p id="sum-kembalian-info" class="text-[11px] text-slate-400 print:text-slate-600 mt-0.5">Total kembalian: Rp 0</p>
+            </div>
+        </section>
+
+        <!-- Grid Utama: Form (Kiri) & Tabel Rincian (Kanan) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 print-layout-full">
+
+            <!-- Form Tambah / Edit Transaksi -->
+            <aside class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 h-fit no-print">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 id="form-heading" class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-plus text-indigo-600"></i> Tambah Transaksi
+                    </h2>
+                    <button id="btn-cancel-edit" onclick="cancelEdit()" class="hidden text-xs font-semibold text-rose-600 hover:underline">Batal Edit</button>
+                </div>
+
+                <form id="tx-form" onsubmit="handleFormSubmit(event)" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Transaksi</label>
+                        <select id="tx-type" onchange="toggleFormFields()" class="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="setor">💵 Setor Tunai di ATM (Pemasukan)</option>
+                            <option value="belanja">🛒 Belanja Tunai (Ada Kembalian)</option>
+                            <option value="transfer">🏦 Transfer Bank + Biaya Admin</option>
+                            <option value="kembali_saldo">✅ Pengembalian Sisa Uang (Lunas)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+                        <input type="date" id="tx-date" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan Transaksi</label>
+                        <input type="text" id="tx-desc" required placeholder="Contoh: Setor ATM / Belanja Toko Jaya" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label id="label-amount" class="block text-xs font-semibold text-slate-600 mb-1">Nominal Setor ATM (Rp)</label>
+                        <input type="number" id="tx-amount" min="0" required placeholder="0" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+
+                    <!-- Khusus Belanja Tunai -->
+                    <div id="field-change" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Uang Kembalian (Rp)</label>
+                        <input type="number" id="tx-change" min="0" value="0" placeholder="0" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+
+                    <!-- Khusus Transfer Bank -->
+                    <div id="field-admin" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Biaya Admin Transfer (Rp)</label>
+                        <input type="number" id="tx-admin" min="0" value="0" placeholder="Contoh: 2500 atau 6500" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+
+                    <!-- Upload Foto Bukti Transaksi -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Upload Bukti (Struk ATM / Nota / Bukti TF)</label>
+                        <input type="file" id="tx-proof" accept="image/*" class="hidden" onchange="handleProofUpload(this)">
+                        <div onclick="document.getElementById('tx-proof').click()" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-3 text-center cursor-pointer transition bg-slate-50">
+                            <div id="proof-placeholder">
+                                <i class="fa-solid fa-camera text-slate-400 text-lg mb-1"></i>
+                                <p class="text-[11px] font-medium text-slate-500">Klik untuk pilih foto bukti</p>
+                            </div>
+                            <div id="proof-preview-wrap" class="hidden relative">
+                                <img id="proof-preview" src="" alt="Preview Bukti" class="max-h-32 mx-auto rounded-lg object-contain">
+                                <button type="button" onclick="event.stopPropagation(); clearProof();" class="mt-2 text-[11px] font-semibold text-rose-600 hover:underline">
+                                    <i class="fa-solid fa-trash-can"></i> Hapus Foto
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-submit" class="w-full py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Simpan Transaksi
+                    </button>
+                </form>
+            </aside>
+
+            <!-- Tabel Rincian Alur Uang & Transaksi -->
+            <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 print-shadow-none print-compact-p">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Rincian Alur Uang & Transaksi</h2>
+                        <p class="text-[11px] text-slate-500 no-print">Semua uang masuk, belanja, kembalian, admin & pengembalian saldo tercatat berurutan.</p>
+                    </div>
+                    <span id="tx-count-badge" class="text-[11px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0 Transaksi</span>
+                </div>
+
+                <div>
+                    <table class="w-full table-auto text-left border-collapse">
+                        <thead>
+                            <tr class="border-b-2 border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50">
+                                <th class="py-2 px-2">Tgl & Ket.</th>
+                                <th class="py-2 px-2 text-right whitespace-nowrap">Masuk</th>
+                                <th class="py-2 px-2 text-right whitespace-nowrap">Belanja</th>
+                                <th class="py-2 px-2 text-right whitespace-nowrap">Kembali</th>
+                                <th class="py-2 px-2 text-right whitespace-nowrap">Admin</th>
+                                <th class="py-2 px-2 text-right whitespace-nowrap">Saldo</th>
+                                <th class="py-2 px-1 text-center no-print">Bukti</th>
+                                <th class="py-2 px-1 text-center no-print">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tx-tbody" class="divide-y divide-slate-100 text-xs">
+                            <!-- Diisi oleh JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Catatan Kaki Transparansi Otomatis (Muncul di Layar & Cetak) -->
+                <div id="transparency-note" class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 leading-relaxed print-shadow-none print:bg-transparent print:px-0">
+                    Belum ada transaksi tercatat.
+                </div>
+
+                <!-- Kolom Tanda Tangan Khusus Cetak (PDF) -->
+                <div class="print-only mt-5 pt-2">
+                    <div class="grid grid-cols-2 gap-8 text-center text-[10px]">
+                        <div>
+                            <p class="text-slate-600">Diserahkan / Dilaporkan oleh,</p>
+                            <div class="h-12"></div>
+                            <p class="font-bold text-slate-900 underline" id="sig-executor">( Pelaksana )</p>
+                        </div>
+                        <div>
+                            <p class="text-slate-600">Diterima / Disetujui oleh,</p>
+                            <div class="h-12"></div>
+                            <p class="font-bold text-slate-900 underline" id="sig-giver">( Pemberi Dana )</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Lampiran Bukti Transaksi (Termasuk Upload Bon Belanja & Bukti Kembalian Terpisah) -->
+        <section id="evidence-section" class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 print-shadow-none print-compact-mt print-compact-p">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-2 border-b border-slate-100">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-images text-indigo-600 no-print"></i> Lampiran Bukti (Struk, Bon Belanja & Bukti Kembalian)
+                    </h2>
+                    <p class="text-[11px] text-slate-500 no-print">Semua foto di bawah ini otomatis ikut tercetak saat menekan tombol <strong>Cetak / PDF</strong>.</p>
+                </div>
+            </div>
+
+            <!-- Menu Upload Terpisah: Bon Belanja & Bukti Kembalian -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5 no-print">
+                <!-- Kartu Upload Bon Belanja Terpisah -->
+                <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-col gap-2">
+                    <div class="flex items-center gap-2 text-xs font-bold text-indigo-800">
+                        <i class="fa-solid fa-file-invoice"></i> Upload Bon Belanja (Terpisah)
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="separate-bon-note" placeholder="Ket. bon belanja (opsional)" class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-indigo-200 bg-white outline-none focus:ring-2 focus:ring-indigo-400">
+                        <input type="file" id="separate-bon-input" accept="image/*" class="hidden" onchange="handleSeparateUpload(this, 'bon')">
+                        <button type="button" onclick="document.getElementById('separate-bon-input').click()" class="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition whitespace-nowrap">
+                            + Upload Bon Belanja
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kartu Upload Bukti Kembalian Terpisah -->
+                <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col gap-2">
+                    <div class="flex items-center gap-2 text-xs font-bold text-emerald-800">
+                        <i class="fa-solid fa-money-bill-wave"></i> Upload Bukti Kembalian (Terpisah)
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="separate-return-note" placeholder="Ket. kembalian (opsional)" class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-emerald-200 bg-white outline-none focus:ring-2 focus:ring-emerald-400">
+                        <input type="file" id="separate-return-input" accept="image/*" class="hidden" onchange="handleSeparateUpload(this, 'return')">
+                        <button type="button" onclick="document.getElementById('separate-return-input').click()" class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition whitespace-nowrap">
+                            + Upload Bukti Kembalian
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid Semua Foto Lampiran -->
+            <div id="evidence-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 print-evidence-grid">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Perbesar Gambar -->
+    <div id="image-modal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print" onclick="closeImageModal()">
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-4 shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="image-modal-title" class="text-sm font-bold text-slate-800 truncate pr-4">Bukti Transaksi</h3>
+                <button onclick="closeImageModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <img id="image-modal-img" src="" alt="Preview Besar" class="max-h-[75vh] mx-auto rounded-xl object-contain">
+        </div>
+    </div>
+
+    <!-- Modal Riwayat Arsip -->
+    <div id="archive-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 no-print" onclick="closeArchiveModal()">
+        <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> Riwayat Arsip Laporan
+                </h3>
+                <button onclick="closeArchiveModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="archive-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Custom (Pengganti confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+            </div>
+            <p id="confirm-msg" class="text-sm font-medium text-slate-700 mb-5">Apakah Anda yakin?</p>
+            <div class="flex items-center justify-center gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200">Batal</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== KONFIGURASI & STATE =====
+        const STORAGE_KEY = 'laporan_pembelian_transparan_v2';
+        let transactions = [];
+        let bonProofs = [];
+        let returnProofs = [];
+        let archives = [];
+        let meta = { title: '', giver: '', executor: '' };
+        let currentProofDataUrl = '';
+        let editingId = null;
+        let confirmCallback = null;
+
+        // Inisialisasi saat halaman dimuat
+        window.onload = function () {
+            document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+            loadFromStorage();
+            toggleFormFields();
+            updatePrintMeta();
+            renderAll();
+        };
+
+        // ===== FUNGSI HELPER =====
+        function formatRp(num) {
+            return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            icon.className = isError
+                ? 'fa-solid fa-circle-exclamation text-rose-400'
+                : 'fa-solid fa-circle-check text-emerald-400';
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2800);
+        }
+
+        function openConfirmModal(msg, callback) {
+            document.getElementById('confirm-msg').textContent = msg;
+            confirmCallback = callback;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        // Kompres gambar agar hemat memori localStorage
+        function compressImage(file, maxWidth, callback) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxWidth) {
+                        h = Math.round((h * maxWidth) / w);
+                        w = maxWidth;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    callback(canvas.toDataURL('image/jpeg', 0.72));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ===== PENYIMPANAN LOCALSTORAGE =====
+        function saveToStorage() {
+            try {
+                const data = { transactions, bonProofs, returnProofs, meta, archives };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch (e) {
+                showToast('Memori browser penuh! Silakan Backup (.json) atau kurangi ukuran foto.', true);
+            }
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                transactions = Array.isArray(data.transactions) ? data.transactions : [];
+                bonProofs = Array.isArray(data.bonProofs) ? data.bonProofs : [];
+                returnProofs = Array.isArray(data.returnProofs) ? data.returnProofs : [];
+                archives = Array.isArray(data.archives) ? data.archives : [];
+                if (data.meta) {
+                    meta = data.meta;
+                    document.getElementById('meta-title').value = meta.title || '';
+                    document.getElementById('meta-giver').value = meta.giver || '';
+                    document.getElementById('meta-executor').value = meta.executor || '';
+                }
+            } catch (e) {
+                console.error('Gagal memuat data:', e);
+            }
+        }
+
+        function updatePrintMeta() {
+            meta.title = document.getElementById('meta-title').value.trim();
+            meta.giver = document.getElementById('meta-giver').value.trim();
+            meta.executor = document.getElementById('meta-executor').value.trim();
+            document.getElementById('print-title-display').textContent = 'Keperluan: ' + (meta.title || 'Belanja & Laporan Keuangan');
+            document.getElementById('print-giver-display').textContent = meta.giver || '-';
+            document.getElementById('print-executor-display').textContent = meta.executor || '-';
+            document.getElementById('print-date-display').textContent = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+            document.getElementById('sig-executor').textContent = meta.executor ? `( ${meta.executor} )` : '( Pelaksana )';
+            document.getElementById('sig-giver').textContent = meta.giver ? `( ${meta.giver} )` : '( Pemberi Dana )';
+            saveToStorage();
+        }
+
+        // ===== FORM TRANSAKSI =====
+        function toggleFormFields() {
+            const type = document.getElementById('tx-type').value;
+            const labelAmount = document.getElementById('label-amount');
+            const fieldChange = document.getElementById('field-change');
+            const fieldAdmin = document.getElementById('field-admin');
+
+            fieldChange.classList.add('hidden');
+            fieldAdmin.classList.add('hidden');
+
+            if (type === 'setor') {
+                labelAmount.textContent = 'Nominal Setor ATM (Rp)';
+            } else if (type === 'belanja') {
+                labelAmount.textContent = 'Uang yang Dibayarkan (Rp)';
+                fieldChange.classList.remove('hidden');
+            } else if (type === 'transfer') {
+                labelAmount.textContent = 'Nominal Transfer (Rp)';
+                fieldAdmin.classList.remove('hidden');
+            } else if (type === 'kembali_saldo') {
+                labelAmount.textContent = 'Nominal Pengembalian Sisa Uang (Rp)';
+            }
+        }
+
+        function handleProofUpload(input) {
+            if (!input.files || !input.files[0]) return;
+            compressImage(input.files[0], 900, (dataUrl) => {
+                currentProofDataUrl = dataUrl;
+                document.getElementById('proof-preview').src = dataUrl;
+                document.getElementById('proof-placeholder').classList.add('hidden');
+                document.getElementById('proof-preview-wrap').classList.remove('hidden');
+            });
+        }
+
+        function clearProof() {
+            currentProofDataUrl = '';
+            document.getElementById('tx-proof').value = '';
+            document.getElementById('proof-preview').src = '';
+            document.getElementById('proof-placeholder').classList.remove('hidden');
+            document.getElementById('proof-preview-wrap').classList.add('hidden');
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const type = document.getElementById('tx-type').value;
+            const date = document.getElementById('tx-date').value;
+            const desc = document.getElementById('tx-desc').value.trim();
+            const amount = Number(document.getElementById('tx-amount').value) || 0;
+            const change = type === 'belanja' ? (Number(document.getElementById('tx-change').value) || 0) : 0;
+            const admin = type === 'transfer' ? (Number(document.getElementById('tx-admin').value) || 0) : 0;
+
+            if (editingId) {
+                const idx = transactions.findIndex(t => t.id === editingId);
+                if (idx !== -1) {
+                    transactions[idx] = {
+                        ...transactions[idx],
+                        type, date, desc, amount, change, admin,
+                        proof: currentProofDataUrl
+                    };
+                }
+                showToast('Transaksi berhasil diperbarui');
+                cancelEdit();
+            } else {
+                transactions.push({
+                    id: 'tx_' + Date.now(),
+                    type, date, desc, amount, change, admin,
+                    proof: currentProofDataUrl
+                });
+                showToast('Transaksi berhasil ditambahkan');
+                document.getElementById('tx-form').reset();
+                document.getElementById('tx-date').value = date;
+                clearProof();
+                toggleFormFields();
+            }
+
+            saveToStorage();
+            renderAll();
+        }
+
+        function editTransaction(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+            editingId = id;
+            document.getElementById('tx-type').value = tx.type;
+            toggleFormFields();
+            document.getElementById('tx-date').value = tx.date;
+            document.getElementById('tx-desc').value = tx.desc;
+            document.getElementById('tx-amount').value = tx.amount;
+            document.getElementById('tx-change').value = tx.change || 0;
+            document.getElementById('tx-admin').value = tx.admin || 0;
+
+            if (tx.proof) {
+                currentProofDataUrl = tx.proof;
+                document.getElementById('proof-preview').src = tx.proof;
+                document.getElementById('proof-placeholder').classList.add('hidden');
+                document.getElementById('proof-preview-wrap').classList.remove('hidden');
+            } else {
+                clearProof();
+            }
+
+            document.getElementById('form-heading').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-500"></i> Edit Transaksi';
+            document.getElementById('btn-submit').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan';
+            document.getElementById('btn-submit').classList.replace('bg-indigo-600', 'bg-amber-600');
+            document.getElementById('btn-submit').classList.replace('hover:bg-indigo-700', 'hover:bg-amber-700');
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            editingId = null;
+            document.getElementById('tx-form').reset();
+            document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+            clearProof();
+            toggleFormFields();
+            document.getElementById('form-heading').innerHTML = '<i class="fa-solid fa-circle-plus text-indigo-600"></i> Tambah Transaksi';
+            document.getElementById('btn-submit').innerHTML = '<i class="fa-solid fa-plus"></i> Simpan Transaksi';
+            document.getElementById('btn-submit').classList.replace('bg-amber-600', 'bg-indigo-600');
+            document.getElementById('btn-submit').classList.replace('hover:bg-amber-700', 'hover:bg-indigo-700');
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+        }
+
+        function deleteTransaction(id) {
+            openConfirmModal('Hapus transaksi ini?', () => {
+                transactions = transactions.filter(t => t.id !== id);
+                if (editingId === id) cancelEdit();
+                saveToStorage();
+                renderAll();
+                showToast('Transaksi dihapus');
+            });
+        }
+
+        // ===== UPLOAD TERPISAH: BON BELANJA & BUKTI KEMBALIAN =====
+        function handleSeparateUpload(input, kind) {
+            if (!input.files || !input.files[0]) return;
+            const noteId = kind === 'bon' ? 'separate-bon-note' : 'separate-return-note';
+            const note = document.getElementById(noteId).value.trim() || (kind === 'bon' ? 'Bon Belanja' : 'Bukti Kembalian');
+            const date = new Date().toISOString().split('T')[0];
+
+            compressImage(input.files[0], 900, (dataUrl) => {
+                const item = { id: kind + '_' + Date.now(), date, note, img: dataUrl };
+                if (kind === 'bon') {
+                    bonProofs.push(item);
+                    showToast('Bon belanja ditambahkan ke lampiran');
+                } else {
+                    returnProofs.push(item);
+                    showToast('Bukti kembalian ditambahkan ke lampiran');
+                }
+                document.getElementById(noteId).value = '';
+                input.value = '';
+                saveToStorage();
+                renderEvidence();
+            });
+        }
+
+        function deleteSeparateProof(kind, id) {
+            openConfirmModal('Hapus foto lampiran ini?', () => {
+                if (kind === 'bon') {
+                    bonProofs = bonProofs.filter(b => b.id !== id);
+                } else {
+                    returnProofs = returnProofs.filter(r => r.id !== id);
+                }
+                saveToStorage();
+                renderEvidence();
+                showToast('Lampiran dihapus');
+            });
+        }
+
+        // ===== RENDER TABEL, RINGKASAN & LAMPIRAN =====
+        function renderAll() {
+            renderTableAndSummary();
+            renderEvidence();
+            document.getElementById('archive-count-badge').textContent = archives.length;
+        }
+
+        function renderTableAndSummary() {
+            const tbody = document.getElementById('tx-tbody');
+            tbody.innerHTML = '';
+
+            let totalSetor = 0;
+            let totalBelanjaBersih = 0;
+            let totalKembalian = 0;
+            let totalAdmin = 0;
+            let totalKembaliSaldo = 0;
+            let runningSaldo = 0;
+
+            if (transactions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">Belum ada transaksi. Tambahkan transaksi melalui form di sebelah kiri.</td></tr>';
+            }
+
+            transactions.forEach(tx => {
+                let masuk = 0, belanja = 0, kembali = 0, admin = 0;
+                let badgeHtml = '';
+
+                if (tx.type === 'setor') {
+                    masuk = tx.amount;
+                    totalSetor += masuk;
+                    runningSaldo += masuk;
+                    badgeHtml = '<span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 mt-0.5">Setor ATM</span>';
+                } else if (tx.type === 'belanja') {
+                    belanja = tx.amount;
+                    kembali = tx.change || 0;
+                    totalBelanjaBersih += (belanja - kembali);
+                    totalKembalian += kembali;
+                    runningSaldo = runningSaldo - belanja + kembali;
+                    badgeHtml = '<span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 mt-0.5">Belanja</span>';
+                } else if (tx.type === 'transfer') {
+                    belanja = tx.amount;
+                    admin = tx.admin || 0;
+                    totalBelanjaBersih += belanja;
+                    totalAdmin += admin;
+                    runningSaldo = runningSaldo - belanja - admin;
+                    badgeHtml = '<span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 mt-0.5">Transfer</span>';
+                } else if (tx.type === 'kembali_saldo') {
+                    kembali = tx.amount;
+                    totalKembaliSaldo += kembali;
+                    runningSaldo -= kembali;
+                    badgeHtml = '<span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 mt-0.5">Pengembalian Saldo</span>';
+                }
+
+                const safeDesc = tx.desc.replace(/'/g, "\\'");
+                const proofBtn = tx.proof
+                    ? `<button onclick="openImageModal('${tx.proof}', '${tx.date} - ${safeDesc}')" class="text-indigo-600 hover:text-indigo-800" title="Lihat Bukti"><i class="fa-solid fa-image"></i></button>`
+                    : '<span class="text-slate-300">-</span>';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition';
+                tr.innerHTML = `
+                    <td class="py-2 px-2 align-top">
+                        <div class="font-semibold text-slate-800 leading-snug">${tx.desc}</div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span class="text-[10px] text-slate-400">${tx.date}</span>
+                            ${badgeHtml}
+                        </div>
+                    </td>
+                    <td class="py-2 px-2 text-right font-semibold text-emerald-600 whitespace-nowrap align-top">${masuk ? '+' + formatRp(masuk) : '-'}</td>
+                    <td class="py-2 px-2 text-right font-semibold text-slate-700 whitespace-nowrap align-top">${belanja ? formatRp(belanja) : '-'}</td>
+                    <td class="py-2 px-2 text-right font-semibold text-teal-600 whitespace-nowrap align-top">${kembali ? formatRp(kembali) : '-'}</td>
+                    <td class="py-2 px-2 text-right font-semibold text-amber-600 whitespace-nowrap align-top">${admin ? formatRp(admin) : '-'}</td>
+                    <td class="py-2 px-2 text-right font-bold text-slate-900 whitespace-nowrap align-top">${formatRp(runningSaldo)}</td>
+                    <td class="py-2 px-1 text-center align-top no-print">${proofBtn}</td>
+                    <td class="py-2 px-1 text-center align-top no-print whitespace-nowrap">
+                        <button onclick="editTransaction('${tx.id}')" class="text-amber-600 hover:text-amber-800 px-1" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button onclick="deleteTransaction('${tx.id}')" class="text-rose-500 hover:text-rose-700 px-1" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('sum-setor').textContent = formatRp(totalSetor);
+            document.getElementById('sum-belanja').textContent = formatRp(totalBelanjaBersih);
+            document.getElementById('sum-admin').textContent = formatRp(totalAdmin);
+            document.getElementById('sum-saldo').textContent = formatRp(runningSaldo);
+            document.getElementById('sum-kembalian-info').textContent = `Total kembalian: ${formatRp(totalKembalian)}`;
+            document.getElementById('tx-count-badge').textContent = `${transactions.length} Transaksi`;
+
+            // Catatan kaki transparansi otomatis
+            const noteEl = document.getElementById('transparency-note');
+            if (transactions.length === 0) {
+                noteEl.textContent = 'Belum ada transaksi tercatat.';
+            } else if (runningSaldo === 0) {
+                noteEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> <strong>Status: LUNAS / SELESAI.</strong> Seluruh dana sebesar <strong>${formatRp(totalSetor)}</strong> telah dipertanggungjawabkan dengan saldo akhir <strong>Rp 0</strong>.`;
+            } else if (runningSaldo > 0) {
+                noteEl.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-600 mr-1"></i> <strong>Catatan Transparansi:</strong> Seluruh transaksi disertai bukti struk/nota terlampir. Sisa dana sebesar <strong>${formatRp(runningSaldo)}</strong> masih ada di pelaksana dan siap dikembalikan.`;
+            } else {
+                noteEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i> <strong>Catatan Transparansi:</strong> Total pengeluaran melebihi modal sebesar <strong>${formatRp(Math.abs(runningSaldo))}</strong> (kekurangan / nombok pelaksana).`;
+            }
+        }
+
+        function renderEvidence() {
+            const grid = document.getElementById('evidence-grid');
+            grid.innerHTML = '';
+
+            const txWithProof = transactions.filter(t => t.proof);
+            const totalItems = txWithProof.length + bonProofs.length + returnProofs.length;
+
+            if (totalItems === 0) {
+                grid.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl no-print">Belum ada foto bukti, bon belanja, atau bukti kembalian yang diunggah.</div>';
+                return;
+            }
+
+            // 1. Bukti dari transaksi
+            txWithProof.forEach(tx => {
+                const safeDesc = tx.desc.replace(/'/g, "\\'");
+                const card = document.createElement('div');
+                card.className = 'bg-slate-50 border border-slate-200 rounded-xl p-2.5 print-evidence-item';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1.5 print-evidence-caption">
+                        <span class="text-[10px] font-bold text-slate-700 truncate pr-2">${tx.desc}</span>
+                        <span class="text-[9px] text-slate-400 shrink-0">${tx.date}</span>
+                    </div>
+                    <img src="${tx.proof}" onclick="openImageModal('${tx.proof}', '${tx.date} - ${safeDesc}')" alt="Bukti Transaksi" class="w-full h-40 object-contain bg-white rounded-lg border border-slate-200 cursor-pointer print-img">
+                `;
+                grid.appendChild(card);
+            });
+
+            // 2. Bon belanja terpisah
+            bonProofs.forEach(bp => {
+                const safeNote = bp.note.replace(/'/g, "\\'");
+                const card = document.createElement('div');
+                card.className = 'bg-indigo-50/50 border border-indigo-200 rounded-xl p-2.5 print-evidence-item';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1.5 print-evidence-caption">
+                        <span class="text-[10px] font-bold text-indigo-800 truncate pr-2"><i class="fa-solid fa-file-invoice mr-1"></i>${bp.note}</span>
+                        <button onclick="deleteSeparateProof('bon', '${bp.id}')" class="text-rose-500 hover:text-rose-700 text-[11px] no-print" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                    <img src="${bp.img}" onclick="openImageModal('${bp.img}', '${bp.date} - ${safeNote}')" alt="Bon Belanja" class="w-full h-40 object-contain bg-white rounded-lg border border-indigo-200 cursor-pointer print-img">
+                `;
+                grid.appendChild(card);
+            });
+
+            // 3. Bukti kembalian terpisah
+            returnProofs.forEach(rp => {
+                const safeNote = rp.note.replace(/'/g, "\\'");
+                const card = document.createElement('div');
+                card.className = 'bg-emerald-50/50 border border-emerald-200 rounded-xl p-2.5 print-evidence-item';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1.5 print-evidence-caption">
+                        <span class="text-[10px] font-bold text-emerald-800 truncate pr-2"><i class="fa-solid fa-money-bill-wave mr-1"></i>${rp.note}</span>
+                        <button onclick="deleteSeparateProof('return', '${rp.id}')" class="text-rose-500 hover:text-rose-700 text-[11px] no-print" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                    <img src="${rp.img}" onclick="openImageModal('${rp.img}', '${rp.date} - ${safeNote}')" alt="Bukti Kembalian" class="w-full h-40 object-contain bg-white rounded-lg border border-emerald-200 cursor-pointer print-img">
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // ===== ARSIP MULTI-LAPORAN =====
+        function saveToArchive() {
+            if (transactions.length === 0 && bonProofs.length === 0 && returnProofs.length === 0) {
+                showToast('Tidak ada data untuk diarsipkan.', true);
+                return;
+            }
+            const title = meta.title || 'Laporan Tanpa Judul';
+            archives.unshift({
+                id: 'arc_' + Date.now(),
+                savedAt: new Date().toLocaleString('id-ID'),
+                meta: { ...meta, title },
+                transactions: JSON.parse(JSON.stringify(transactions)),
+                bonProofs: JSON.parse(JSON.stringify(bonProofs)),
+                returnProofs: JSON.parse(JSON.stringify(returnProofs))
+            });
+            saveToStorage();
+            renderAll();
+            showToast(`Laporan "${title}" disimpan ke Arsip`);
+        }
+
+        function openArchiveModal() {
+            const list = document.getElementById('archive-list');
+            list.innerHTML = '';
+            if (archives.length === 0) {
+                list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Belum ada arsip laporan tersimpan.</p>';
+            } else {
+                archives.forEach(arc => {
+                    const div = document.createElement('div');
+                    div.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3';
+                    div.innerHTML = `
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-800 truncate">${arc.meta.title}</p>
+                            <p class="text-[10px] text-slate-500">${arc.savedAt} • ${arc.transactions.length} transaksi</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="loadArchive('${arc.id}')" class="px-2.5 py-1 text-[11px] font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Buka</button>
+                            <button onclick="deleteArchive('${arc.id}')" class="px-2 py-1 text-[11px] font-semibold bg-rose-50 text-rose-600 border border-rose-200 rounded-lg hover:bg-rose-100"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    `;
+                    list.appendChild(div);
+                });
+            }
+            document.getElementById('archive-modal').classList.remove('hidden');
+        }
+
+        function closeArchiveModal() {
+            document.getElementById('archive-modal').classList.add('hidden');
+        }
+
+        function loadArchive(id) {
+            const arc = archives.find(a => a.id === id);
+            if (!arc) return;
+            meta = { ...arc.meta };
+            transactions = JSON.parse(JSON.stringify(arc.transactions));
+            bonProofs = JSON.parse(JSON.stringify(arc.bonProofs || []));
+            returnProofs = JSON.parse(JSON.stringify(arc.returnProofs || []));
+            document.getElementById('meta-title').value = meta.title || '';
+            document.getElementById('meta-giver').value = meta.giver || '';
+            document.getElementById('meta-executor').value = meta.executor || '';
+            updatePrintMeta();
+            renderAll();
+            closeArchiveModal();
+            showToast(`Arsip "${arc.meta.title}" berhasil dimuat`);
+        }
+
+        function deleteArchive(id) {
+            archives = archives.filter(a => a.id !== id);
+            saveToStorage();
+            openArchiveModal();
+            renderAll();
+            showToast('Arsip dihapus');
+        }
+
+        // ===== BACKUP, RESTORE, SALIN REKAP & RESET =====
+        function backupData() {
+            const payload = {
+                app: 'Laporan Pembelian Transparan',
+                exportedAt: new Date().toISOString(),
+                meta, transactions, bonProofs, returnProofs, archives
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_laporan_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup .json berhasil diunduh');
+        }
+
+        function restoreData(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    transactions = Array.isArray(data.transactions) ? data.transactions : [];
+                    bonProofs = Array.isArray(data.bonProofs) ? data.bonProofs : [];
+                    returnProofs = Array.isArray(data.returnProofs) ? data.returnProofs : [];
+                    archives = Array.isArray(data.archives) ? data.archives : [];
+                    if (data.meta) {
+                        meta = data.meta;
+                        document.getElementById('meta-title').value = meta.title || '';
+                        document.getElementById('meta-giver').value = meta.giver || '';
+                        document.getElementById('meta-executor').value = meta.executor || '';
+                    }
+                    saveToStorage();
+                    updatePrintMeta();
+                    renderAll();
+                    showToast('Data berhasil di-restore!');
+                } catch (err) {
+                    showToast('File backup tidak valid!', true);
+                }
+                e.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function copySummaryWA() {
+            let text = `*LAPORAN PEMBELIAN TRANSPARAN*\n`;
+            if (meta.title) text += `Keperluan: ${meta.title}\n`;
+            if (meta.giver) text += `Pemberi Dana: ${meta.giver}\n`;
+            if (meta.executor) text += `Pelaksana: ${meta.executor}\n`;
+            text += `------------------------\n`;
+            text += `Total Setor ATM: ${document.getElementById('sum-setor').textContent}\n`;
+            text += `Total Belanja Bersih: ${document.getElementById('sum-belanja').textContent}\n`;
+            text += `Biaya Admin TF: ${document.getElementById('sum-admin').textContent}\n`;
+            text += `*Sisa Saldo Akhir: ${document.getElementById('sum-saldo').textContent}*\n`;
+            text += `------------------------\nRincian:\n`;
+            transactions.forEach((t, i) => {
+                text += `${i + 1}. [${t.date}] ${t.desc}: ${formatRp(t.amount)}${t.change ? ` (Kembali: ${formatRp(t.change)})` : ''}${t.admin ? ` (Admin: ${formatRp(t.admin)})` : ''}\n`;
+            });
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Rekap disalin! Siap ditempel ke WhatsApp.');
+        }
+
+        function resetAllData() {
+            transactions = [];
+            bonProofs = [];
+            returnProofs = [];
+            meta = { title: '', giver: '', executor: '' };
+            document.getElementById('meta-title').value = '';
+            document.getElementById('meta-giver').value = '';
+            document.getElementById('meta-executor').value = '';
+            cancelEdit();
+            saveToStorage();
+            updatePrintMeta();
+            renderAll();
+            showToast('Data laporan saat ini telah di-reset');
+        }
+
+        // ===== MODAL GAMBAR =====
+        function openImageModal(src, title) {
+            document.getElementById('image-modal-img').src = src;
+            document.getElementById('image-modal-title').textContent = title || 'Bukti Transaksi';
+            document.getElementById('image-modal').classList.remove('hidden');
+        }
+
+        function closeImageModal() {
+            document.getElementById('image-modal').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
